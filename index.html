@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Priority Queue Job Scheduler</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            padding: 20px;
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .subtitle {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .job-form-section,
+        .queue-section,
+        .processing-section,
+        .history-section {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .processing-section,
+        .history-section {
+            grid-column: 1 / -1;
+        }
+
+        h2 {
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .job-form {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        label {
+            font-weight: 600;
+            color: #555;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        select {
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus,
+        input[type="number"]:focus,
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        small {
+            color: #888;
+            font-size: 0.9em;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(17, 153, 142, 0.4);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(235, 51, 73, 0.4);
+        }
+
+        .btn-info {
+            background: linear-gradient(135deg, #3494E6 0%, #EC6EAD 100%);
+            color: white;
+        }
+
+        .btn-info:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(52, 148, 230, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .queue-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .queue-controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .queue-controls .btn {
+            padding: 8px 16px;
+            font-size: 0.9em;
+        }
+
+        .queue-stats {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .queue-display,
+        .processing-display,
+        .history-display {
+            min-height: 200px;
+            max-height: 400px;
+            overflow-y: auto;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .processing-display {
+            min-height: 100px;
+            max-height: 200px;
+        }
+
+        .history-display {
+            max-height: 300px;
+        }
+
+        .job-item {
+            background: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border-left: 5px solid #667eea;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: slideIn 0.3s ease-out;
+            transition: transform 0.2s;
+        }
+
+        .job-item:hover {
+            transform: translateX(5px);
+        }
+
+        .job-item.priority-1 {
+            border-left-color: #eb3349;
+            background: linear-gradient(90deg, #fff5f5 0%, white 100%);
+        }
+
+        .job-item.priority-2 {
+            border-left-color: #f45c43;
+            background: linear-gradient(90deg, #fff8f0 0%, white 100%);
+        }
+
+        .job-item.priority-3 {
+            border-left-color: #f39c12;
+            background: linear-gradient(90deg, #fffef0 0%, white 100%);
+        }
+
+        .job-item.priority-4 {
+            border-left-color: #3498db;
+            background: linear-gradient(90deg, #f0f8ff 0%, white 100%);
+        }
+
+        .job-item.priority-5 {
+            border-left-color: #95a5a6;
+            background: linear-gradient(90deg, #f8f9fa 0%, white 100%);
+        }
+
+        .job-item.processing {
+            border-left-color: #38ef7d;
+            background: linear-gradient(90deg, #f0fff4 0%, white 100%);
+            animation: pulse 1s infinite;
+        }
+
+        .job-item.completed {
+            opacity: 0.7;
+            border-left-color: #95a5a6;
+        }
+
+        .job-info {
+            flex: 1;
+        }
+
+        .job-name {
+            font-weight: 600;
+            font-size: 1.1em;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .job-details {
+            display: flex;
+            gap: 15px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .job-priority {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 0.8em;
+        }
+
+        .priority-1 .job-priority {
+            background: #eb3349;
+            color: white;
+        }
+
+        .priority-2 .job-priority {
+            background: #f45c43;
+            color: white;
+        }
+
+        .priority-3 .job-priority {
+            background: #f39c12;
+            color: white;
+        }
+
+        .priority-4 .job-priority {
+            background: #3498db;
+            color: white;
+        }
+
+        .priority-5 .job-priority {
+            background: #95a5a6;
+            color: white;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #e0e0e0;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s;
+            animation: progress 1s linear;
+        }
+
+        .empty-queue,
+        .no-job,
+        .empty-history {
+            text-align: center;
+            color: #999;
+            padding: 40px;
+            font-style: italic;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            }
+            50% {
+                box-shadow: 0 2px 15px rgba(56, 239, 125, 0.5);
+            }
+        }
+
+        @keyframes progress {
+            from {
+                width: 0%;
+            }
+        }
+
+        .history-item {
+            background: white;
+            padding: 12px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            border-left: 3px solid #95a5a6;
+            font-size: 0.9em;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .history-item.completed {
+            border-left-color: #38ef7d;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .queue-header {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .queue-controls {
+                flex-direction: column;
+            }
+
+            .queue-controls .btn {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎯 Priority Queue Job Scheduler</h1>
+            <p class="subtitle">Manage and schedule jobs based on priority</p>
+        </header>
+
+        <div class="main-content">
+            <div class="job-form-section">
+                <h2>Add New Job</h2>
+                <form id="jobForm" class="job-form">
+                    <div class="form-group">
+                        <label for="jobName">Job Name:</label>
+                        <input type="text" id="jobName" placeholder="Enter job name" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="jobPriority">Priority:</label>
+                        <select id="jobPriority" required>
+                            <option value="">Select priority</option>
+                            <option value="1">1 - Critical (Highest)</option>
+                            <option value="2">2 - High</option>
+                            <option value="3">3 - Medium</option>
+                            <option value="4">4 - Low</option>
+                            <option value="5">5 - Very Low (Lowest)</option>
+                        </select>
+                        <small>Lower number = Higher priority</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="jobDuration">Duration (seconds):</label>
+                        <input type="number" id="jobDuration" min="1" max="60" value="3" required>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary">Add Job to Queue</button>
+                </form>
+            </div>
+
+            <div class="queue-section">
+                <div class="queue-header">
+                    <h2>Job Queue</h2>
+                    <div class="queue-controls">
+                        <button id="processBtn" class="btn btn-success">Process Next Job</button>
+                        <button id="clearBtn" class="btn btn-danger">Clear Queue</button>
+                        <button id="autoProcessBtn" class="btn btn-info">Auto Process</button>
+                    </div>
+                </div>
+                
+                <div class="queue-stats">
+                    <div class="stat-item">
+                        <span class="stat-label">Queue Size:</span>
+                        <span class="stat-value" id="queueSize">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Processed:</span>
+                        <span class="stat-value" id="processedCount">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Status:</span>
+                        <span class="stat-value" id="queueStatus">Idle</span>
+                    </div>
+                </div>
+
+                <div id="queueDisplay" class="queue-display">
+                    <p class="empty-queue">Queue is empty. Add jobs to get started!</p>
+                </div>
+            </div>
+
+            <div class="processing-section">
+                <h2>Currently Processing</h2>
+                <div id="processingDisplay" class="processing-display">
+                    <p class="no-job">No job being processed</p>
+                </div>
+            </div>
+
+            <div class="history-section">
+                <h2>Processed Jobs History</h2>
+                <div id="historyDisplay" class="history-display">
+                    <p class="empty-history">No jobs processed yet</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Priority Queue Implementation using Min Heap
+        class PriorityQueue {
+            constructor() {
+                this.heap = [];
+                this.counter = 0; // To handle FIFO for same priority
+            }
+
+            // Helper methods for heap operations
+            getParentIndex(index) {
+                return Math.floor((index - 1) / 2);
+            }
+
+            getLeftChildIndex(index) {
+                return 2 * index + 1;
+            }
+
+            getRightChildIndex(index) {
+                return 2 * index + 2;
+            }
+
+            swap(i, j) {
+                [this.heap[i], this.heap[j]] = [this.heap[j], this.heap[i]];
+            }
+
+            // Compare two jobs (lower priority number = higher priority)
+            // If priorities are equal, use counter (FIFO)
+            compare(job1, job2) {
+                if (job1.priority !== job2.priority) {
+                    return job1.priority - job2.priority;
+                }
+                return job1.counter - job2.counter;
+            }
+
+            // Insert a job into the priority queue
+            enqueue(job) {
+                job.counter = this.counter++;
+                this.heap.push(job);
+                this.heapifyUp();
+            }
+
+            // Remove and return the highest priority job
+            dequeue() {
+                if (this.isEmpty()) {
+                    return null;
+                }
+
+                if (this.heap.length === 1) {
+                    return this.heap.pop();
+                }
+
+                const top = this.heap[0];
+                this.heap[0] = this.heap.pop();
+                this.heapifyDown();
+                return top;
+            }
+
+            // Move element up to maintain heap property
+            heapifyUp() {
+                let index = this.heap.length - 1;
+
+                while (index > 0) {
+                    const parentIndex = this.getParentIndex(index);
+                    if (this.compare(this.heap[parentIndex], this.heap[index]) <= 0) {
+                        break;
+                    }
+                    this.swap(parentIndex, index);
+                    index = parentIndex;
+                }
+            }
+
+            // Move element down to maintain heap property
+            heapifyDown() {
+                let index = 0;
+
+                while (this.getLeftChildIndex(index) < this.heap.length) {
+                    let smallerChildIndex = this.getLeftChildIndex(index);
+
+                    if (
+                        this.getRightChildIndex(index) < this.heap.length &&
+                        this.compare(
+                            this.heap[this.getRightChildIndex(index)],
+                            this.heap[smallerChildIndex]
+                        ) < 0
+                    ) {
+                        smallerChildIndex = this.getRightChildIndex(index);
+                    }
+
+                    if (this.compare(this.heap[index], this.heap[smallerChildIndex]) <= 0) {
+                        break;
+                    }
+
+                    this.swap(index, smallerChildIndex);
+                    index = smallerChildIndex;
+                }
+            }
+
+            // Check if queue is empty
+            isEmpty() {
+                return this.heap.length === 0;
+            }
+
+            // Get queue size
+            size() {
+                return this.heap.length;
+            }
+
+            // Peek at the highest priority job without removing it
+            peek() {
+                return this.isEmpty() ? null : this.heap[0];
+            }
+
+            // Get all jobs in the heap (for display)
+            getAll() {
+                return [...this.heap];
+            }
+
+            // Clear the queue
+            clear() {
+                this.heap = [];
+                this.counter = 0;
+            }
+        }
+
+        // Job Scheduler Application
+        class JobScheduler {
+            constructor() {
+                this.queue = new PriorityQueue();
+                this.processedJobs = [];
+                this.currentJob = null;
+                this.isProcessing = false;
+                this.autoProcessInterval = null;
+                this.processedCount = 0;
+
+                this.initializeEventListeners();
+                this.updateDisplay();
+            }
+
+            initializeEventListeners() {
+                document.getElementById('jobForm').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    this.addJob();
+                });
+
+                document.getElementById('processBtn').addEventListener('click', () => {
+                    this.processNextJob();
+                });
+
+                document.getElementById('clearBtn').addEventListener('click', () => {
+                    this.clearQueue();
+                });
+
+                document.getElementById('autoProcessBtn').addEventListener('click', () => {
+                    this.toggleAutoProcess();
+                });
+            }
+
+            addJob() {
+                const name = document.getElementById('jobName').value.trim();
+                const priority = parseInt(document.getElementById('jobPriority').value);
+                const duration = parseInt(document.getElementById('jobDuration').value);
+
+                if (!name || !priority) {
+                    alert('Please fill in all fields');
+                    return;
+                }
+
+                const job = {
+                    id: Date.now() + Math.random(),
+                    name: name,
+                    priority: priority,
+                    duration: duration,
+                    addedAt: new Date()
+                };
+
+                this.queue.enqueue(job);
+                document.getElementById('jobForm').reset();
+                this.updateDisplay();
+            }
+
+            async processNextJob() {
+                if (this.isProcessing) {
+                    alert('A job is already being processed');
+                    return;
+                }
+
+                if (this.queue.isEmpty()) {
+                    alert('Queue is empty');
+                    return;
+                }
+
+                this.isProcessing = true;
+                this.updateStatus('Processing');
+                this.currentJob = this.queue.dequeue();
+                this.updateDisplay();
+
+                // Show processing with progress bar
+                this.showProcessingJob(this.currentJob);
+
+                // Simulate job processing
+                await this.simulateJobProcessing(this.currentJob);
+
+                // Mark as completed
+                this.processedJobs.unshift({
+                    ...this.currentJob,
+                    completedAt: new Date(),
+                    processingTime: this.currentJob.duration
+                });
+                this.processedCount++;
+                this.currentJob = null;
+                this.isProcessing = false;
+                this.updateStatus('Idle');
+                this.updateDisplay();
+            }
+
+            async simulateJobProcessing(job) {
+                return new Promise((resolve) => {
+                    const processingDisplay = document.getElementById('processingDisplay');
+                    const progressBar = processingDisplay.querySelector('.progress-fill');
+                    
+                    let progress = 0;
+                    const interval = 100; // Update every 100ms
+                    const increment = (interval / (job.duration * 1000)) * 100;
+
+                    const progressInterval = setInterval(() => {
+                        progress += increment;
+                        if (progress >= 100) {
+                            progress = 100;
+                            clearInterval(progressInterval);
+                            setTimeout(() => {
+                                resolve();
+                            }, 500);
+                        }
+                        if (progressBar) {
+                            progressBar.style.width = progress + '%';
+                        }
+                    }, interval);
+                });
+            }
+
+            showProcessingJob(job) {
+                const processingDisplay = document.getElementById('processingDisplay');
+                const priorityLabels = {
+                    1: 'Critical',
+                    2: 'High',
+                    3: 'Medium',
+                    4: 'Low',
+                    5: 'Very Low'
+                };
+
+                processingDisplay.innerHTML = `
+                    <div class="job-item priority-${job.priority} processing">
+                        <div class="job-info">
+                            <div class="job-name">${job.name}</div>
+                            <div class="job-details">
+                                <span class="job-priority">Priority: ${job.priority} (${priorityLabels[job.priority]})</span>
+                                <span>Duration: ${job.duration}s</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            toggleAutoProcess() {
+                const btn = document.getElementById('autoProcessBtn');
+                
+                if (this.autoProcessInterval) {
+                    clearInterval(this.autoProcessInterval);
+                    this.autoProcessInterval = null;
+                    btn.textContent = 'Auto Process';
+                    btn.classList.remove('btn-danger');
+                    btn.classList.add('btn-info');
+                } else {
+                    this.autoProcessInterval = setInterval(() => {
+                        if (!this.isProcessing && !this.queue.isEmpty()) {
+                            this.processNextJob();
+                        } else if (this.queue.isEmpty() && !this.isProcessing) {
+                            this.toggleAutoProcess(); // Stop auto-process when queue is empty
+                        }
+                    }, 100); // Check every 100ms
+                    btn.textContent = 'Stop Auto Process';
+                    btn.classList.remove('btn-info');
+                    btn.classList.add('btn-danger');
+                }
+            }
+
+            clearQueue() {
+                if (this.queue.isEmpty()) {
+                    alert('Queue is already empty');
+                    return;
+                }
+
+                if (confirm('Are you sure you want to clear the queue?')) {
+                    this.queue.clear();
+                    this.updateDisplay();
+                }
+            }
+
+            updateStatus(status) {
+                document.getElementById('queueStatus').textContent = status;
+            }
+
+            updateDisplay() {
+                this.updateQueueDisplay();
+                this.updateStats();
+                this.updateHistory();
+                this.updateProcessingDisplay();
+            }
+
+            updateQueueDisplay() {
+                const queueDisplay = document.getElementById('queueDisplay');
+                const jobs = this.queue.getAll();
+
+                if (jobs.length === 0) {
+                    queueDisplay.innerHTML = '<p class="empty-queue">Queue is empty. Add jobs to get started!</p>';
+                    return;
+                }
+
+                // Sort jobs for display (heap order)
+                const sortedJobs = [...jobs].sort((a, b) => this.queue.compare(a, b));
+
+                const priorityLabels = {
+                    1: 'Critical',
+                    2: 'High',
+                    3: 'Medium',
+                    4: 'Low',
+                    5: 'Very Low'
+                };
+
+                queueDisplay.innerHTML = sortedJobs.map(job => `
+                    <div class="job-item priority-${job.priority}">
+                        <div class="job-info">
+                            <div class="job-name">${job.name}</div>
+                            <div class="job-details">
+                                <span class="job-priority">Priority: ${job.priority} (${priorityLabels[job.priority]})</span>
+                                <span>Duration: ${job.duration}s</span>
+                                <span>Added: ${job.addedAt.toLocaleTimeString()}</span>
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            updateProcessingDisplay() {
+                if (!this.currentJob && !this.isProcessing) {
+                    const processingDisplay = document.getElementById('processingDisplay');
+                    if (!processingDisplay.querySelector('.no-job')) {
+                        processingDisplay.innerHTML = '<p class="no-job">No job being processed</p>';
+                    }
+                }
+            }
+
+            updateStats() {
+                document.getElementById('queueSize').textContent = this.queue.size();
+                document.getElementById('processedCount').textContent = this.processedCount;
+                
+                const processBtn = document.getElementById('processBtn');
+                processBtn.disabled = this.queue.isEmpty() || this.isProcessing;
+            }
+
+            updateHistory() {
+                const historyDisplay = document.getElementById('historyDisplay');
+
+                if (this.processedJobs.length === 0) {
+                    historyDisplay.innerHTML = '<p class="empty-history">No jobs processed yet</p>';
+                    return;
+                }
+
+                const priorityLabels = {
+                    1: 'Critical',
+                    2: 'High',
+                    3: 'Medium',
+                    4: 'Low',
+                    5: 'Very Low'
+                };
+
+                historyDisplay.innerHTML = this.processedJobs.slice(0, 10).map(job => `
+                    <div class="history-item completed">
+                        <strong>${job.name}</strong> - 
+                        Priority: ${job.priority} (${priorityLabels[job.priority]}) - 
+                        Duration: ${job.duration}s - 
+                        Completed: ${job.completedAt.toLocaleTimeString()}
+                    </div>
+                `).join('');
+            }
+        }
+
+        // Initialize the application when DOM is loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            new JobScheduler();
+        });
+    </script>
+</body>
+</html>
+
